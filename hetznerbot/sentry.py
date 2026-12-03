@@ -1,7 +1,7 @@
 """Simple wrapper around sentry that allows for lazy initilization."""
 
 import sentry_sdk
-from sentry_sdk import configure_scope
+from sentry_sdk import new_scope
 
 from hetznerbot.config import config
 
@@ -31,7 +31,7 @@ class Sentry:
         if not self.initialized:
             return
 
-        with configure_scope() as scope:
+        with new_scope() as scope:
             if tags is not None:
                 for key, tag in tags.items():
                     scope.set_tag(key, tag)
@@ -48,7 +48,7 @@ class Sentry:
         if not self.initialized:
             return
 
-        with configure_scope() as scope:
+        with new_scope() as scope:
             if tags is not None:
                 for key, tag in tags.items():
                     scope.set_tag(key, tag)
