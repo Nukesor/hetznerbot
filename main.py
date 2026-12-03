@@ -67,10 +67,12 @@ def initdb(exist_ok: bool = False, drop_existing: bool = False):
     db_url = engine.url
     typer.echo(f"Using database at {db_url}")
 
-    if database_exists(db_url):
+    exists = database_exists(db_url)
+    if exists:
         if drop_existing:
             with wrap_echo("Dropping database"):
                 drop_database(db_url)
+            exists = False
         elif not exist_ok:
             typer.echo(
                 "Database already exists, aborting.\n"
@@ -80,9 +82,9 @@ def initdb(exist_ok: bool = False, drop_existing: bool = False):
             )
             return
 
-    with wrap_echo("Creating database"):
-        create_database(db_url)
-        pass
+    if not exists:
+        with wrap_echo("Creating database"):
+            create_database(db_url)
 
     with wrap_echo("Creating metadata"):
         base.metadata.create_all(bind=engine)
