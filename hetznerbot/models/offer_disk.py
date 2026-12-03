@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Enum, ForeignKey, Integer, SmallInteger
+from sqlalchemy import Column, Enum, ForeignKey, Integer
 from sqlalchemy.orm import relationship
 
 from hetznerbot.db import base
@@ -13,8 +13,8 @@ class OfferDisk(base):
     id = Column(Integer, primary_key=True)
 
     type = Column(Enum(DiskType), nullable=False)
-    size = Column(SmallInteger, nullable=False)
-    amount = Column(SmallInteger, nullable=False)
+    size = Column(Integer, nullable=False)
+    amount = Column(Integer, nullable=False)
 
     offer_id = Column(
         Integer, ForeignKey("offer.id", ondelete="cascade"), index=True, nullable=False
