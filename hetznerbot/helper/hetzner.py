@@ -27,7 +27,7 @@ def get_hetzner_offers():
         ),
     }
 
-    url = "https://www.hetzner.com/_resources/app/data/app/live_data_sb_EUR.json"
+    url = "https://www.hetzner.com/_resources/app/data/app/live_data_sb.json"
     try:
         response = request("GET", url, headers=headers)
         data = json.loads(response.content)
@@ -71,26 +71,31 @@ def update_offers(session, incoming_offers):
     offers = []
 
     for incoming_offer in incoming_offers:
-        active_ids.append(incoming_offer["key"])
-        offer = session.get(Offer, incoming_offer["key"])
+        hardware = incoming_offer["Hardware"]
+        details = incoming_offer["Details"]
+
+        active_ids.append(incoming_offer["Id"])
+        offer = session.get(Offer, incoming_offer["Id"])
 
         if not offer:
-            offer = Offer(incoming_offer["key"])
+            offer = Offer(incoming_offer["Id"])
             session.add(offer)
             offer.first_seen_at = datetime.now()
 
-        offer.cpu = incoming_offer["cpu"].strip()
-        offer.ram = incoming_offer["ram_size"]
-        offer.datacenter = incoming_offer["datacenter"]
+        offer.cpu = hardware["CPU"]["Name"].strip()
+        # The total amount of RAM in GB
+        offer.ram = hardware["RAM"]["Size"]
+        offer.datacenter = details["Datacenter"]["Name"]
 
         # Generate disk data
         new_disks = []
-        for disk_type in incoming_offer["serverDiskData"]:
+        disk_data = hardware["Storage"]["Details"]
+        for disk_type in disk_data:
             # skip general, it just repeats the info of other more specific categories.
             if disk_type == "general":
                 continue
 
-            disk_array = incoming_offer["serverDiskData"][disk_type]
+            disk_array = disk_data[disk_type]
             for disk_size_entry in disk_array:
                 populate_disk_data(
                     offer.id, new_disks, DiskType[disk_type], disk_size_entry
@@ -119,16 +124,19 @@ def update_offers(session, incoming_offers):
                 offer.offer_disks.append(disk)
 
         # Check for specials on this offer.
-        offer.ecc = incoming_offer["is_ecc"]
-        offer.ipv4 = "IPv4" in incoming_offer["specials"]
-        offer.inic = "iNIC" in incoming_offer["specials"]
-        offer.hwr = "HWR" in incoming_offer["specials"]
+        specials = details["Specials"]
+        offer.ecc = hardware["RAM"]["ecc"]
+        offer.ipv4 = "IPv4" in specials
+        offer.inic = "iNIC" in specials
+        offer.hwr = "HWR" in specials
 
-        # Calculate the price in cents
-        price = incoming_offer["price"] * 100
+        # Calculate the net price in cents
+        price = incoming_offer["Prices"]["monthly"]["EUR"]
         if offer.ipv4:
-            # Ipv4 is an extra 1.70€
-            price += 170
+            # The IPv4 addresses are charged on top of the server price.
+            ip_prices = incoming_offer["IPPrices"]
+            price += ip_prices["monthly"]["EUR"] * ip_prices["Amount"]
+        price = round(price * 100)
 
         # Notify all subscribers about the price change
         if offer.price is not None and offer.price != price:
