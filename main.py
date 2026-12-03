@@ -24,6 +24,16 @@ def wrap_echo(msg: str):
     typer.echo("done.")
 
 
+@contextmanager
+def command_session():
+    """Provide a database session that is closed once the command is done."""
+    session = get_session()
+    try:
+        yield session
+    finally:
+        session.remove()
+
+
 @cli.command()
 def dump_offers():
     """Download the current live Hetzner offer data to ./offers.json."""
@@ -43,9 +53,9 @@ def pull_offers():
     if incoming_offers is None:
         raise typer.Exit(code=1)
 
-    session = get_session()
-    offers = update_offers(session, incoming_offers)
-    typer.echo(f"Updated {len(offers)} offers in the database.")
+    with command_session() as session:
+        offers = update_offers(session, incoming_offers)
+        typer.echo(f"Updated {len(offers)} offers in the database.")
 
 
 @cli.command()
@@ -106,9 +116,7 @@ def run():
 @cli.command()
 def import_cpu_data():
     """Import cpu data from the ./data/cpu_data.csv."""
-    session = get_session()
-
-    with open("data/cpu_data.csv", newline="") as csvfile:
+    with command_session() as session, open("data/cpu_data.csv", newline="") as csvfile:
         reader = csv.DictReader(csvfile)
         known_cpus = []
         for row in reader:
@@ -136,4 +144,8 @@ def import_cpu_data():
 
 
 if __name__ == "__main__":
-    cli()
+    try:
+        cli()
+    finally:
+        # Close all pooled database connections before the interpreter exits.
+        engine.dispose()
